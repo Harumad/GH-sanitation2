@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MSTFTS — Officer Dashboard (Patrol & Evidence)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: Inter, sans-serif; background:#f3f6f9 }
+    .ticket { transition: transform .12s; }
+    .ticket:hover { transform: translateY(-3px); }
+    img.placeholder { background: #e2e8f0; width: 80px; height: 56px; display:block; border-radius:6px; object-fit:cover; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+<!-- NAVBAR -->
+<header class="bg-slate-900 text-white px-6 py-4 shadow">
+  <div class="max-w-6xl mx-auto flex items-center justify-between">
+    <div>
+      <div class="font-bold">MUNICIPAL SANITATION DIRECTORATE</div>
+      <div class="text-sm text-slate-300">Task Force Ticketing & Enforcement System</div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div id="officerBadge" class="text-sm bg-white/6 px-3 py-1.5 rounded">Officer: <strong id="officerName">—</strong></div>
+      <button id="logout" class="bg-red-600 px-3 py-1.5 rounded">Logout</button>
+    </div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main class="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+  <!-- LEFT: controls & stats -->
+  <aside class="lg:col-span-1 space-y-4">
+    <div class="bg-white p-4 rounded shadow">
+      <div class="text-sm text-slate-600">Patrol Check-in</div>
+      <div class="mt-2 flex gap-2">
+        <button id="checkinBtn" class="bg-green-600 text-white px-3 py-2 rounded">Check-in (GPS)</button>
+        <button id="fakeCheckin" class="border px-3 py-2 rounded">Simulate</button>
+      </div>
+
+      <!-- Patrol results (demo prints here) -->
+      <div id="patrolResults" class="mt-3 text-xs text-slate-600">No check-ins yet</div>
+    </div>
+
+    <div class="bg-white p-4 rounded shadow">
+      <div class="text-sm text-slate-600">Weekly Activity Score</div>
+      <div class="mt-2 text-2xl font-bold" id="activityScore">0 pts</div>
+      <div class="text-xs text-slate-500 mt-1">Points: Check-in = 2, Valid Ticket = 6, Follow-up = 3</div>
+    </div>
+
+    <div class="bg-white p-4 rounded shadow">
+      <div class="flex items-center justify-between">
+        <div class="text-sm text-slate-600">Patrol History</div>
+        <button id="clearPatrols" class="text-xs text-red-600">Clear</button>
+      </div>
+      <ul id="patrolList" class="mt-2 text-sm text-slate-700 max-h-48 overflow-auto space-y-2"></ul>
+    </div>
+
+    <div class="bg-white p-4 rounded shadow text-sm">
+      <div class="font-semibold mb-2">Fraud Flags</div>
+      <div id="flags" class="text-xs text-red-600">No flags</div>
+    </div>
+
+    <!-- PERFORMANCE SUMMARY -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white p-4 rounded shadow border-l-4 border-blue-600">
+        <h3 class="text-sm text-slate-500">Offences Logged Today</h3>
+        <div id="metricOffences" class="text-2xl font-bold mt-1">0</div>
+      </div>
+
+      <div class="bg-white p-4 rounded shadow border-l-4 border-green-600">
+        <h3 class="text-sm text-slate-500">Patrol Check-ins Today</h3>
+        <div id="metricPatrols" class="text-2xl font-bold mt-1">0</div>
+      </div>
+
+      <div class="bg-white p-4 rounded shadow border-l-4 border-yellow-600">
+        <h3 class="text-sm text-slate-500">Last Activity</h3>
+        <div id="metricLastActivity" class="text-lg mt-1 text-slate-700">—</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: Offence reporting form -->
+  <section class="lg:col-span-2 space-y-4">
+    <div class="bg-white p-4 rounded shadow">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold">Record Offence (photo recommended)</h2>
+        <div class="text-xs text-slate-500">Evidence: up to 3 images + 1 video (≤30s)</div>
+      </div>
+
+      <form id="offenceForm" class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3" autocomplete="off">
+        <div>
+          <label class="text-xs text-slate-700">Offender Name</label>
+          <input id="oName" class="w-full mt-1 px-3 py-2 border rounded" placeholder="Full name" required />
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-700">Location / Address</label>
+          <input id="oAddress" class="w-full mt-1 px-3 py-2 border rounded" placeholder="Location" required />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700">
+            House Number / Digital Address (Optional)
+          </label>
+          <input
+            id="oDigitalAddress"
+            type="text"
+            placeholder="GA-492-1267 or H/No. 24 Block A"
+            class="mt-1 w-full px-3 py-2 border rounded focus:outline-none focus:ring focus:ring-blue-300"/>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-700">Offence Type</label>
+          <select id="oType" class="w-full mt-1 px-3 py-2 border rounded" required>
+            <option value="">Choose offence</option>
+            <option>Illegal Dumping - Residential</option>
+            <option>Littering in Public Space</option>
+            <option>Open Defecation</option>
+            <option>Improper Waste Segregation</option>
+            <option>Unsanitary Food Vending</option>
+            <option>Noise Pollution</option>
+            <option>Illegal Dumping - Construction</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-700">Fine (GHS)</label>
+          <input id="oFine" type="number" value="200" class="w-full mt-1 px-3 py-2 border rounded" required />
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-700">Remarks</label>
+          <input id="oRemarks" class="w-full mt-1 px-3 py-2 border rounded" placeholder="Optional notes" />
+        </div>
+
+        <!-- Evidence inputs: Option B style (separate slots) -->
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-700">Image evidence (up to 3 images)</label>
+          <div class="mt-1 grid grid-cols-3 gap-2">
+            <div>
+              <input id="img1" type="file" accept="image/*" class="block" />
+              <div id="preview1" class="mt-1"></div>
+            </div>
+            <div>
+              <input id="img2" type="file" accept="image/*" class="block" />
+              <div id="preview2" class="mt-1"></div>
+            </div>
+            <div>
+              <input id="img3" type="file" accept="image/*" class="block" />
+              <div id="preview3" class="mt-1"></div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-400 mt-1">Each image max ~4MB. Images are optional for demo.</div>
+
+          <label class="text-xs text-slate-700 mt-3 block">Video evidence (≤ 30 seconds)</label>
+          <input id="videoInput" type="file" accept="video/*" class="block mt-1" />
+          <div id="videoPreview" class="mt-2"></div>
+          <div class="text-xs text-slate-400 mt-1">One video only. Video longer than 30s will be rejected.</div>
+        </div>
+
+        <div class="md:col-span-2 flex gap-3 items-center">
+          <button id="submitTicket" type="submit" class="bg-green-600 text-white px-4 py-2 rounded">Submit Ticket</button>
+          <button id="clearForm" type="button" class="border px-3 py-2 rounded">Clear</button>
+
+          <div class="ml-auto text-xs text-slate-500">Auto court date = 7 days from now</div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Ticket list -->
+    <div class="bg-white p-4 rounded shadow">
+      <div class="flex items-center justify-between mb-3">
+        <strong>Tickets</strong>
+        <div class="flex items-center gap-2">
+          <input id="searchTicket" class="px-2 py-1 border rounded text-sm" placeholder="Search TicketID/Name" />
+          <button id="exportCsv" class="px-3 py-1 border rounded text-sm">Export CSV</button>
+        </div>
+      </div>
+
+      <div id="ticketsWrap" class="space-y-3 max-h-72 overflow-auto"></div>
+      <p id="noTickets" class="text-sm text-slate-500 mt-3">No tickets yet.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+/* -------------------------
+   Keys and initial state
+   ------------------------- */
+const LOGIN_KEY = 'MSTFTS_IS_LOGGED_IN';
+const OFFICER_KEY = 'MSTFTS_OFFICER';
+const TICKET_KEY = 'MSTFTS_TICKETS';
+const PATROL_KEY = 'MSTFTS_PATROLS';
+
+/* -------------------------
+   Auth / officer check (demo-safe)
+   ------------------------- */
+const officerEl = document.getElementById('officerName');
+// For demo, if OFFICER_KEY not set create a temporary officer
+if (!localStorage.getItem(OFFICER_KEY)) {
+  localStorage.setItem(OFFICER_KEY, JSON.stringify({ username: 'Sgt Mensah' }));
+}
+const auth = JSON.parse(localStorage.getItem(OFFICER_KEY) || 'null');
+if (!auth) {
+  window.location.href = 'login.html';
+} else {
+  officerEl.textContent = auth.username;
+}
+document.getElementById('logout').addEventListener('click', ()=>{
+  localStorage.removeItem(LOGIN_KEY);
+  localStorage.removeItem(OFFICER_KEY);
+  window.location.href = 'login.html';
+});
+
+/* Elements */
+const checkinBtn = document.getElementById('checkinBtn');
+const fakeCheckin = document.getElementById('fakeCheckin');
+const patrolResults = document.getElementById('patrolResults');
+const patrolList = document.getElementById('patrolList');
+const flagsEl = document.getElementById('flags');
+
+const offenceForm = document.getElementById('offenceForm');
+const photoInputs = [document.getElementById('img1'), document.getElementById('img2'), document.getElementById('img3')];
+const previewEls = [document.getElementById('preview1'), document.getElementById('preview2'), document.getElementById('preview3')];
+const videoInput = document.getElementById('videoInput');
+const videoPreview = document.getElementById('videoPreview');
+
+const ticketsWrap = document.getElementById('ticketsWrap');
+const noTickets = document.getElementById('noTickets');
+const activityScoreEl = document.getElementById('activityScore');
+
+const exportCsv = document.getElementById('exportCsv');
+const clearPatrols = document.getElementById('clearPatrols');
+const searchTicket = document.getElementById('searchTicket');
+
+const metricOffences = document.getElementById('metricOffences');
+const metricPatrols = document.getElementById('metricPatrols');
+const metricLastActivity = document.getElementById('metricLastActivity');
+
+const clearFormBtn = document.getElementById('clearForm');
+const submitBtn = document.getElementById('submitTicket');
+
+/* Utility helpers */
+const now = () => Date.now();
+function fmt(ts){ return new Date(ts).toLocaleString(); }
+const addDaysISO = (d, n=7) => new Date(d.getTime() + n*24*60*60*1000).toISOString();
+function uid() { return Math.random().toString(36).slice(2,9).toUpperCase(); }
+
+/* load / save */
+function loadTickets(){ return JSON.parse(localStorage.getItem(TICKET_KEY) || '[]'); }
+function saveTickets(arr){ localStorage.setItem(TICKET_KEY, JSON.stringify(arr)); computeMetrics(); }
+function loadPatrols(){ return JSON.parse(localStorage.getItem(PATROL_KEY) || '[]'); }
+function savePatrols(arr){ localStorage.setItem(PATROL_KEY, JSON.stringify(arr)); computeMetrics(); }
+
+/* -------------------------
+   Evidence handling (images & video)
+   - preview images, validate sizes
+   - video validate duration <= 30s (uses loadedmetadata)
+   ------------------------- */
+let currentImages = [null, null, null]; // store dataURLs
+let currentVideo = null; // store dataURL
+
+function resetEvidencePreviews(){
+  currentImages = [null, null, null];
+  currentVideo = null;
+  previewEls.forEach(el => el.innerHTML = '');
+  videoPreview.innerHTML = '';
+  photoInputs.forEach(inp => inp.value = '');
+  videoInput.value = '';
+}
+
+/* helper to read file as dataURL */
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+photoInputs.forEach((inp, idx) => {
+  inp.addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    previewEls[idx].innerHTML = '';
+    if (!f) { currentImages[idx] = null; return; }
+    if (!f.type.startsWith('image/')) { alert('Please choose an image file'); inp.value = ''; return; }
+    if (f.size > 4_000_000) { alert('Please use images smaller than ~4MB'); inp.value = ''; return; }
+    try {
+      const url = await fileToDataURL(f);
+      currentImages[idx] = url;
+      previewEls[idx].innerHTML = `<img src="${url}" class="w-24 h-16 object-cover rounded" alt="img${idx+1}">`;
+    } catch(err) {
+      console.error(err);
+      alert('Error reading image file');
+      inp.value = '';
+    }
+  });
+});
+
+videoInput.addEventListener('change', async (e) => {
+  videoPreview.innerHTML = '';
+  currentVideo = null;
+  const f = e.target.files[0];
+  if (!f) return;
+  if (!f.type.startsWith('video/')) { alert('Please choose a video file'); videoInput.value = ''; return; }
+
+  // create blob url and check duration via video element
+  const blobUrl = URL.createObjectURL(f);
+  const v = document.createElement('video');
+  v.preload = 'metadata';
+  v.src = blobUrl;
+  v.onloadedmetadata = async () => {
+    URL.revokeObjectURL(blobUrl);
+    const duration = v.duration || 0;
+    if (duration > 30) {
+      alert('Video exceeds 30 seconds. Please use a shorter clip.');
+      videoInput.value = '';
+      videoPreview.innerHTML = '';
+      currentVideo = null;
+      return;
+    }
+    // read file to dataURL (may be large but ok for demo)
+    try {
+      const dataUrl = await fileToDataURL(f);
+      currentVideo = dataUrl;
+      videoPreview.innerHTML = `<video controls class="w-48 rounded border"><source src="${dataUrl}"></video>`;
+    } catch(err) {
+      console.error(err);
+      alert('Error reading video file');
+      videoInput.value = '';
+    }
+  };
+  v.onerror = () => { alert('Unable to read video metadata'); videoInput.value = ''; videoPreview.innerHTML = ''; currentVideo = null; };
+});
+
+/* -------------------------
+   Patrol Check-in
+   ------------------------- */
+let currentLat = null;
+let currentLng = null;
+
+// try a quick early position grab (non-blocking)
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(pos => {
+    currentLat = pos.coords.latitude;
+    currentLng = pos.coords.longitude;
+  }, ()=>{/*ignore*/}, {timeout:3000});
+}
+
+function doCheckin(geo, simulated=false){
+  const patrols = loadPatrols();
+  const rec = {
+    id: uid(),
+    ts: now(),
+    officer: auth.username,
+    lat: parseFloat(geo.lat),
+    lng: parseFloat(geo.lng),
+    simulated: !!simulated
+  };
+  patrols.unshift(rec);
+  savePatrols(patrols);
+  renderPatrols();
+  computeActivity();
+  const timeStr = new Date(rec.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  renderPatrolLog(auth.username, rec.lat.toFixed(4), rec.lng.toFixed(4), timeStr);
+}
+
+checkinBtn.addEventListener('click', ()=>{
+  if (!navigator.geolocation) { alert('Geolocation not supported — use Simulate'); return; }
+  checkinBtn.disabled = true;
+  checkinBtn.textContent = 'Checking...';
+  navigator.geolocation.getCurrentPosition((pos)=>{
+    currentLat = pos.coords.latitude;
+    currentLng = pos.coords.longitude;
+    doCheckin({lat: currentLat, lng: currentLng}, false);
+    checkinBtn.disabled = false;
+    checkinBtn.textContent = 'Check-in (GPS)';
+  }, (err)=>{
+    alert('Permission denied or error retrieving location — use Simulate.');
+    checkinBtn.disabled = false;
+    checkinBtn.textContent = 'Check-in (GPS)';
+  }, {enableHighAccuracy:true, timeout:10000});
+});
+
+fakeCheckin.addEventListener('click', () => {
+  const officer = auth.username;
+  const lat = 5.6037;
+  const lng = -0.1870;
+  const time = (new Date()).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  renderPatrolLog(officer, lat.toFixed(4), lng.toFixed(4), time);
+  doCheckin({lat: lat, lng: lng}, true);
+});
+
+function renderPatrols(){
+  const list = loadPatrols();
+  patrolList.innerHTML = '';
+  if (list.length === 0) { patrolList.innerHTML = '<li class="text-xs text-slate-400">No patrols yet</li>'; return; }
+  list.slice(0,20).forEach(p=>{
+    const li = document.createElement('li');
+    li.className = 'text-sm';
+    const mapLink = `<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" class="text-blue-600 underline">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</a>`;
+    li.innerHTML = `${fmt(p.ts)} — ${mapLink} ${p.simulated ? ' (sim)' : ''}`;
+    patrolList.appendChild(li);
+  });
+}
+renderPatrols();
+
+clearPatrols.addEventListener('click', ()=>{
+  if (!confirm('Clear all patrol records?')) return;
+  localStorage.removeItem(PATROL_KEY);
+  renderPatrols();
+  computeActivity();
+});
+
+/* render patrol result box */
+function renderPatrolLog(officer, lat, lng, time){
+  patrolResults.innerHTML = `• Officer: ${officer}<br>• GPS: ${lat}, ${lng}<br>• Time: ${time}`;
+}
+
+/* -------------------------
+   Tickets (create, render, actions)
+   ------------------------- */
+function createAndSaveTicket(ticketObj){
+  const tickets = loadTickets();
+  tickets.unshift(ticketObj);
+  saveTickets(tickets);
+  renderTickets();
+  computeActivity();
+  alert(`Ticket ${ticketObj.ticketId} recorded. Court date: ${new Date(ticketObj.courtDate).toLocaleDateString()}`);
+}
+
+/* Submit handler — tries GPS, allows NO GPS flagged tickets */
+offenceForm.addEventListener('submit', (e)=>{
+  e.preventDefault();
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Submitting...';
+
+  // gather fields
+  const offenderName = document.getElementById('oName').value.trim();
+  const address = document.getElementById('oAddress').value.trim();
+  const digitalAddress = document.getElementById('oDigitalAddress') ? document.getElementById('oDigitalAddress').value.trim() : '';
+  const type = document.getElementById('oType').value;
+  const fine = parseFloat(document.getElementById('oFine').value) || 0;
+  const remarks = document.getElementById('oRemarks').value.trim();
+
+  // images: gather the currentImages array (dataURLs)
+  // video: currentVideo
+  function finishTicket(lat, lng, gpsFlagged=false){
+    const t = {
+      id: uid(),
+      ticketId: `MSTF-${new Date().getFullYear()}-${Math.random().toString(36).slice(2,6).toUpperCase()}`,
+      officer: auth.username,
+      ts: now(),
+      offenderName,
+      address,
+      digitalAddress,
+      type,
+      fine,
+      remarks,
+      lat: lat ?? null,
+      lng: lng ?? null,
+      gpsFlagged: !!gpsFlagged,
+      images: currentImages.filter(x => !!x), // array of dataURLs
+      video: currentVideo || null,
+      courtDate: addDaysISO(new Date(), 7),
+      paid: false,
+      timeline: [{ ts: now(), note: 'Issued' }]
+    };
+
+    createAndSaveTicket(t);
+
+    // reset form
+    offenceForm.reset();
+    resetEvidencePreviews();
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Submit Ticket';
+  }
+
+  // Attempt to get GPS at submit time (short timeout)
+  if (navigator.geolocation) {
+    let handled = false;
+    const success = (pos) => {
+      if (handled) return;
+      handled = true;
+      currentLat = pos.coords.latitude;
+      currentLng = pos.coords.longitude;
+      finishTicket(currentLat, currentLng, false);
+    };
+    const failure = () => {
+      if (handled) return;
+      handled = true;
+      finishTicket(null, null, true);
+    };
+    navigator.geolocation.getCurrentPosition(success, failure, {enableHighAccuracy:true, timeout:5000});
+    // safety fallback
+    setTimeout(()=> { if (!handled) failure(); }, 6500);
+  } else {
+    finishTicket(null, null, true);
+  }
+});
+
+/* Render tickets list */
+function renderTickets(query=''){
+  const arr = loadTickets();
+  ticketsWrap.innerHTML = '';
+  const list = arr.filter(t=> {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    return (t.ticketId && t.ticketId.toLowerCase().includes(q)) ||
+           (t.offenderName && t.offenderName.toLowerCase().includes(q));
+  });
+
+  if (list.length === 0) { noTickets.style.display = 'block'; return; } else noTickets.style.display = 'none';
+
+  list.forEach((t, idx)=>{
+    const div = document.createElement('div');
+    div.className = 'ticket p-3 border rounded bg-slate-50 flex items-start gap-3';
+
+    const imgHtml = (t.images && t.images.length > 0)
+      ? `<div class="grid gap-1">${t.images.slice(0,3).map(i=>`<img src="${i}" class="w-20 h-14 object-cover rounded" />`).join('')}</div>`
+      : `<div class="w-20 h-14 rounded bg-gray-200 flex items-center justify-center text-xs text-gray-500">No Image</div>`;
+
+    const mapHtml = (t.lat !== null && t.lng !== null)
+      ? `<a href="https://www.google.com/maps?q=${t.lat},${t.lng}" target="_blank" class="text-blue-600 underline">${Number(t.lat).toFixed(4)}, ${Number(t.lng).toFixed(4)}</a>`
+      : `<span class="text-xs text-slate-400">No GPS</span>`;
+
+    const digital = t.digitalAddress ? `<div class="text-xs text-slate-600">Digital: ${t.digitalAddress}</div>` : '';
+    const flagged = t.gpsFlagged ? `<div class="text-xs text-red-600 mt-1">NO GPS (Flagged)</div>` : '';
+
+    const videoHtml = t.video ? `<div class="mt-2"><button data-id="${t.id}" class="playVideo px-2 py-1 border rounded text-xs">Play Video</button></div>` : '';
+
+    div.innerHTML = `
+      <div class="w-20">${imgHtml}</div>
+      <div class="flex-1">
+        <div class="text-sm font-semibold">${t.ticketId} — ${t.offenderName}</div>
+        <div class="text-xs text-slate-600">${t.address} • ${t.type}</div>
+        ${digital}
+        <div class="text-sm text-red-600 font-bold mt-2">GHS ${Number(t.fine).toFixed(2)}</div>
+        <div class="text-xs text-slate-500">Issued: ${fmt(t.ts)} • Court: ${new Date(t.courtDate).toLocaleDateString()}</div>
+        <div class="mt-2 flex gap-2 items-center">
+          <div class="text-xs">GPS:</div>
+          <div>${mapHtml}</div>
+          ${flagged}
+        </div>
+        ${videoHtml}
+        <div class="mt-2 flex gap-2">
+          <button data-id="${t.id}" class="markPaid px-2 py-1 bg-green-600 text-white rounded text-xs">Mark Paid</button>
+          <button data-id="${t.id}" class="viewImg px-2 py-1 border rounded text-xs">View</button>
+          <button data-id="${t.id}" class="deleteTicket px-2 py-1 border rounded text-xs text-red-600">Delete</button>
+        </div>
+      </div>
+    `;
+
+    // attach events using data-id (find the correct index in storage)
+    div.querySelector('.deleteTicket').addEventListener('click', (ev)=>{
+      if (!confirm('Delete ticket?')) return;
+      const id = ev.currentTarget.getAttribute('data-id');
+      const full = loadTickets();
+      const i = full.findIndex(x=> x.id === id);
+      if (i >= 0) { full.splice(i,1); saveTickets(full); renderTickets(searchTicket.value); computeActivity(); }
+    });
+
+    div.querySelector('.markPaid').addEventListener('click', (ev)=>{
+      const id = ev.currentTarget.getAttribute('data-id');
+      const full = loadTickets();
+      const i = full.findIndex(x=> x.id === id);
+      if (i >= 0) {
+        full[i].paid = true; full[i].timeline = full[i].timeline || []; full[i].timeline.push({ts: now(), note:'Paid'});
+        saveTickets(full); renderTickets(searchTicket.value); computeActivity();
+      }
+    });
+
+    div.querySelector('.viewImg').addEventListener('click', (ev)=>{
+      const id = ev.currentTarget.getAttribute('data-id');
+      const full = loadTickets();
+      const ticket = full.find(x=> x.id === id);
+      if (!ticket) return;
+      // open a simple viewer window
+      const w = window.open('', '_blank');
+      let html = `<h3>${ticket.ticketId} — ${ticket.offenderName}</h3>`;
+      if (ticket.images && ticket.images.length) {
+        html += ticket.images.map(i=> `<img src="${i}" style="max-width:90%;display:block;margin:8px 0">`).join('');
+      }
+      if (ticket.video) {
+        html += `<video controls style="max-width:90%"><source src="${ticket.video}"></video>`;
+      }
+      w.document.write(html);
+    });
+
+    // play video button
+    const playBtn = div.querySelector('.playVideo');
+    if (playBtn) {
+      playBtn.addEventListener('click', (ev)=>{
+        const id = ev.currentTarget.getAttribute('data-id');
+        const full = loadTickets();
+        const ticket = full.find(x=> x.id === id);
+        if (!ticket || !ticket.video) { alert('No video'); return; }
+        const w = window.open('', '_blank');
+        w.document.write(`<video controls autoplay style="max-width:100%"><source src="${ticket.video}"></video>`);
+      });
+    }
+
+    ticketsWrap.appendChild(div);
+  });
+}
+renderTickets();
+
+/* search */
+searchTicket.addEventListener('input', ()=> renderTickets(searchTicket.value.trim()));
+
+/* export csv */
+exportCsv.addEventListener('click', ()=>{
+  const arr = loadTickets();
+  if (arr.length === 0) { alert('No tickets'); return; }
+  const headers = ['ticketId','officer','ts','offenderName','address','digitalAddress','type','fine','paid','courtDate','remarks','lat','lng','gpsFlagged'];
+  const rows = [headers.join(',')];
+  arr.forEach(r=>{
+    rows.push(headers.map(h=> `"${String(r[h]||'').replace(/"/g,'""')}"`).join(','));
+  });
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'mstfts_tickets.csv'; a.click(); a.remove();
+});
+
+/* -------------------------
+   Activity scoring & flags
+   ------------------------- */
+function computeActivity(){
+  const tickets = loadTickets();
+  const patrols = loadPatrols();
+  const weekAgo = now() - 7*24*60*60*1000;
+  let pts = 0;
+  pts += patrols.filter(p=> p.ts >= weekAgo && p.officer === auth.username).length * 2;
+  pts += tickets.filter(t=> t.ts >= weekAgo && t.officer === auth.username).length * 6;
+  tickets.forEach(t=>{
+    if (t.officer === auth.username && t.timeline) {
+      t.timeline.forEach(ev => { if (ev.ts >= weekAgo) pts += 3; });
+    }
+  });
+  activityScoreEl.textContent = `${pts} pts`;
+
+  // flags
+  const flags = [];
+  const today = new Date().toDateString();
+  const todayTickets = tickets.filter(t=> new Date(t.ts).toDateString() === today && t.officer === auth.username).length;
+  if (todayTickets >= 12) flags.push(`High daily ticket count (${todayTickets}). Review for abuse.`);
+  const recent = tickets.filter(t=> t.officer === auth.username && (now() - t.ts) < 1000*60*10).length;
+  if (recent >= 5) flags.push(`Rapid recent submissions (${recent}) in 10 minutes.`);
+  flagsEl.innerHTML = flags.length ? flags.map(f=>`<div>${f}</div>`).join('') : 'No flags';
+}
+
+/* small helper */
+function addFlag(msg){
+  const cur = flagsEl.innerHTML;
+  flagsEl.innerHTML = `<div>${msg}</div>` + (cur === 'No flags' ? '' : cur);
+}
+
+/* seed sample ticket (only when empty) */
+if (loadTickets().length === 0) {
+  const sample = [{
+    id: uid(), ticketId: 'MSTF-2025-AB12', officer: auth.username, ts: now()-86400000*2,
+    offenderName: 'John Doe', address: '45 Main St', digitalAddress: 'GA-000-0000', type: 'Illegal Dumping - Residential', fine:200,
+    images: [], video: null, courtDate: addDaysISO(new Date(),7), paid:false, timeline:[{ts: now()-86400000*2, note:'Issued'}]
+  }];
+  saveTickets(sample);
+  renderTickets();
+  computeActivity();
+}
+
+/* -------------------------
+   Metrics (Offences Today, Patrols Today, Last Activity)
+   ------------------------- */
+function computeMetrics() {
+  const todayISO = new Date().toISOString().slice(0,10); // YYYY-MM-DD
+  const tickets = loadTickets();
+  const offences = tickets.filter(t => {
+    try { return new Date(t.ts).toISOString().slice(0,10) === todayISO; } catch(e) { return false; }
+  });
+  metricOffences.textContent = offences.length;
+
+  const patrols = loadPatrols().filter(p => {
+    try { return new Date(p.ts).toISOString().slice(0,10) === todayISO; } catch(e){ return false; }
+  });
+  metricPatrols.textContent = patrols.length;
+
+  let lastTs = null;
+  if (offences.length > 0) lastTs = offences[0].ts;
+  if (patrols.length > 0 && (!lastTs || patrols[0].ts > lastTs)) lastTs = patrols[0].ts;
+  metricLastActivity.textContent = lastTs ? fmt(lastTs) : "No activity today";
+}
+
+/* call metrics whenever data changed */
+computeMetrics();
+
+/* live storage event: sync across tabs */
+window.addEventListener('storage', ()=>{ renderTickets(); renderPatrols(); computeActivity(); computeMetrics(); });
+
+/* Clear form button (resets fields & previews) */
+clearFormBtn.addEventListener('click', ()=>{
+  if (!confirm('Clear form fields and attached evidence?')) return;
+  offenceForm.reset();
+  resetEvidencePreviews();
+});
+
+/* Ensure computed elements update when we save tickets/patrols */
+(function attachSaveHooks(){
+  // we already call computeMetrics inside saveTickets/savePatrols
+})();
+
+</script>
+</body>
+</html>
