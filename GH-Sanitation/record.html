@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Record Offence</title>
+</head>
+
+<body class="bg-gray-100 min-h-screen p-6">
+
+  <h1 class="text-3xl font-bold text-green-700 mb-6">Record Sanitation Offence</h1>
+
+  <div class="bg-white p-6 shadow rounded-xl max-w-lg">
+
+    <label class="block font-semibold mb-1">Offender Name</label>
+    <input id="name" class="w-full border p-3 rounded mb-4">
+
+    <label class="block font-semibold mb-1">Phone Number</label>
+    <input id="phone" class="w-full border p-3 rounded mb-4">
+
+    <label class="block font-semibold mb-1">Location</label>
+    <input id="location" class="w-full border p-3 rounded mb-4">
+
+    <label class="block font-semibold mb-1">Offence Type</label>
+    <select id="type" class="w-full border p-3 rounded mb-4">
+      <option>Littering</option>
+      <option>Open Defecation</option>
+      <option>Dirty Premises</option>
+      <option>Illegal Waste Dumping</option>
+    </select>
+
+    <label class="block font-semibold mb-1">Remarks</label>
+    <textarea id="remarks" class="w-full border p-3 rounded mb-4"></textarea>
+
+    <button onclick="saveOffence()"
+      class="w-full bg-green-700 text-white py-3 rounded-lg font-semibold hover:bg-green-800 transition">
+      Submit
+    </button>
+
+  </div>
+
+  <script src="js/offences.js"></script>
+</body>
+</html>

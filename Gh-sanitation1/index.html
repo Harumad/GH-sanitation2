@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MSTS — Enhanced Dashboard</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js for simple chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --card-shadow: 0 10px 30px rgba(2,6,23,0.08); }
+    body { font-family: 'Inter', sans-serif; background: #f3f6f9; }
+    .ticket-card { transition: transform .15s ease, box-shadow .15s ease; }
+    .ticket-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(2,6,23,0.08); }
+    /* print layout for ticket */
+    @media print {
+      body * { visibility: hidden; }
+      .printable, .printable * { visibility: visible; }
+      .printable { position: absolute; left: 0; top: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body class="antialiased text-slate-800">
+
+<!-- PAGE WRAPPER -->
+<div id="app" class="min-h-screen">
+
+  <!-- NAVBAR -->
+  <header class="bg-gradient-to-r from-slate-900 to-slate-800 text-white px-6 py-4 shadow">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="bg-white/5 p-2 rounded-md ring-1 ring-white/10 flex items-center">
+          <!-- Shield SVG (Ghana colors simplified) -->
+          <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2l6 3v5c0 4-2.5 7-6 8-3.5-1-6-4-6-8V5l6-3z" fill="#006B3F"/>
+            <path d="M12 2l6 3v2.5L12 3 6 7.5V5l6-3z" fill="#D62828" opacity="0.95"/>
+            <circle cx="12" cy="11.5" r="1.4" fill="#000"/>
+            <path d="M6 7.5v2.5c0 4 2.5 7 6 8 3.5-1 6-4 6-8V7.5" fill="#F3C623" opacity="0.9"/>
+          </svg>
+        </div>
+
+        <div>
+          <div class="text-lg font-extrabold leading-tight">MUNICIPAL SANITATION DIRECTORATE</div>
+          <div class="text-sm text-slate-300">Task Force Ticketing & Enforcement System</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Dark mode toggle -->
+        <button id="themeToggle" aria-label="Toggle theme" class="bg-white/6 px-3 py-1.5 rounded-md text-slate-100 hover:bg-white/10">
+          🌗
+        </button>
+
+        <!-- Search -->
+        <div class="hidden md:flex items-center bg-white/6 px-3 py-1.5 rounded-md gap-2">
+          <input id="globalSearch" type="search" placeholder="Search ticket / offender / address" class="bg-transparent outline-none placeholder:text-slate-300 text-sm w-64" />
+          <button id="searchBtn" class="text-sm bg-green-600 px-3 py-1 rounded text-white">Search</button>
+        </div>
+
+        <!-- Profile dropdown -->
+        <div class="relative">
+          <button id="profileBtn" class="flex items-center gap-2 bg-white/6 px-3 py-1.5 rounded-md">
+            <span class="inline-block w-8 h-8 bg-green-600 rounded-full text-white flex items-center justify-center font-semibold">H</span>
+            <span class="text-sm">Haruna</span>
+            <svg class="w-4 h-4 text-slate-200" viewBox="0 0 20 20" fill="none"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+
+          <div id="profileMenu" class="hidden absolute right-0 mt-2 w-44 bg-white rounded-md shadow-lg ring-1 ring-black/5 overflow-hidden">
+            <a href="#" id="myProfile" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">My Profile</a>
+            <a href="#" id="changePass" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Change Password</a>
+            <button id="logoutBtn" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-slate-50">Logout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 pb-12">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+      <!-- LEFT COL: ACTIONS & STATS -->
+      <aside class="lg:col-span-1 space-y-6">
+        <!-- Stats cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white p-4 rounded-lg shadow" id="stat-issued">
+            <div class="text-sm text-slate-400">Today</div>
+            <div class="text-2xl font-bold" id="statToday">0</div>
+            <div class="text-xs text-slate-500">Issued</div>
+          </div>
+          <div class="bg-white p-4 rounded-lg shadow" id="stat-outstanding">
+            <div class="text-sm text-slate-400">Outstanding</div>
+            <div class="text-2xl font-bold" id="statOutstanding">GHS 0</div>
+            <div class="text-xs text-slate-500">Total fines unpaid</div>
+          </div>
+          <div class="bg-white p-4 rounded-lg shadow" id="stat-paid">
+            <div class="text-sm text-slate-400">Paid</div>
+            <div class="text-2xl font-bold" id="statPaid">0</div>
+            <div class="text-xs text-slate-500">Tickets</div>
+          </div>
+          <div class="bg-white p-4 rounded-lg shadow" id="stat-pending">
+            <div class="text-sm text-slate-400">Pending</div>
+            <div class="text-2xl font-bold" id="statPending">0</div>
+            <div class="text-xs text-slate-500">Pending Review/Court</div>
+          </div>
+        </div>
+
+        <!-- Quick actions -->
+        <div class="bg-white p-4 rounded-lg shadow space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Quick Actions</h3>
+            <div class="text-xs text-slate-400">Tools</div>
+          </div>
+
+          <button id="newTicketBtn" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded">Record New Offence</button>
+          <button id="exportCsvBtn" class="w-full border border-slate-200 py-2 rounded hover:bg-slate-50">Export CSV</button>
+          <button id="exportPdfBtn" class="w-full border border-slate-200 py-2 rounded hover:bg-slate-50">Export PDF (print)</button>
+        </div>
+
+        <!-- Offence types chart -->
+        <div class="bg-white p-4 rounded-lg shadow">
+          <h4 class="text-sm font-semibold mb-2">Offence Distribution</h4>
+          <canvas id="offenceChart" class="w-full h-36"></canvas>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white p-4 rounded-lg shadow space-y-3">
+          <h4 class="text-sm font-semibold">Filters</h4>
+          <div class="flex flex-wrap gap-2">
+            <button class="filterBtn px-3 py-1 text-sm rounded bg-blue-50 text-blue-700" data-filter="all">All</button>
+            <button class="filterBtn px-3 py-1 text-sm rounded bg-yellow-50 text-yellow-800" data-filter="New">New</button>
+            <button class="filterBtn px-3 py-1 text-sm rounded bg-blue-50 text-blue-700" data-filter="Pending Review">Pending</button>
+            <button class="filterBtn px-3 py-1 text-sm rounded bg-green-50 text-green-700" data-filter="Paid">Paid</button>
+            <button class="filterBtn px-3 py-1 text-sm rounded bg-red-50 text-red-700" data-filter="Overdue">Overdue</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER: Form + list -->
+      <section class="lg:col-span-3 space-y-6">
+
+        <!-- Form card -->
+        <div class="bg-white p-6 rounded-xl shadow">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold">Log New Offence</h2>
+            <div class="text-sm text-slate-500">Create a digital ticket and schedule review</div>
+          </div>
+
+          <form id="offenceForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-1">
+              <label class="block text-sm text-slate-700 mb-1">Offender Name</label>
+              <input id="offenderName" class="w-full px-3 py-2 border rounded" placeholder="Full name" required>
+            </div>
+
+            <div class="md:col-span-1">
+              <label class="block text-sm text-slate-700 mb-1">Location / Address</label>
+              <input id="offenderAddress" class="w-full px-3 py-2 border rounded" placeholder="Address or description" required>
+            </div>
+
+            <div class="md:col-span-1">
+              <label class="block text-sm text-slate-700 mb-1">Offence Type</label>
+              <select id="offenceType" class="w-full px-3 py-2 border rounded" required>
+                <option value="">Select offence</option>
+                <option>Illegal Dumping - Residential</option>
+                <option>Littering in Public Space</option>
+                <option>Open Defecation</option>
+                <option>Improper Waste Segregation</option>
+                <option>Obstructing Sanitation Access</option>
+                <option>Unsanitary Food Vending</option>
+                <option>Noise Pollution</option>
+                <option>Illegal Dumping - Construction</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-1">
+              <label class="block text-sm text-slate-700 mb-1">Fine (GHS)</label>
+              <input id="fineAmount" type="number" min="10" step="10" value="200" class="w-full px-3 py-2 border rounded" required>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="block text-sm text-slate-700 mb-1">Remarks</label>
+              <input id="remarks" class="w-full px-3 py-2 border rounded" placeholder="Optional notes">
+            </div>
+
+            <div class="md:col-span-3 flex gap-3">
+              <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded">Generate Ticket</button>
+              <button type="button" id="clearForm" class="border px-4 py-2 rounded">Clear</button>
+              <div class="ml-auto text-sm text-slate-500 flex items-center gap-2">
+                Auto court date: <strong id="autoCourtDate" class="text-slate-700 ml-1"></strong>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Ticket list + controls -->
+        <div class="bg-white p-6 rounded-xl shadow">
+          <div class="flex items-center justify-between mb-4 gap-4">
+            <div class="flex items-center gap-3">
+              <h3 class="text-lg font-semibold">Ticket History</h3>
+              <span id="ticketCountBadge" class="text-sm bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">0</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input id="quickSearch" type="text" placeholder="Quick find TicketID / Name" class="px-3 py-2 border rounded text-sm hidden md:block">
+              <select id="sortSelect" class="px-3 py-2 border rounded text-sm">
+                <option value="newest">Sort: Newest</option>
+                <option value="oldest">Sort: Oldest</option>
+                <option value="paid">Sort: Paid first</option>
+              </select>
+              <button id="printAllBtn" class="bg-slate-50 px-3 py-2 rounded text-sm">Print</button>
+            </div>
+          </div>
+
+          <div id="ticketList" class="space-y-4 max-h-[56vh] overflow-y-auto pr-2"></div>
+
+          <!-- empty message -->
+          <p id="emptyMsg" class="text-center text-slate-400 py-6">No tickets yet. Create one using the form above.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40">
+  <div class="bg-white rounded-lg p-6 w-full max-w-md">
+    <h3 class="text-lg font-semibold mb-2">Confirm delete</h3>
+    <p class="text-sm text-slate-600 mb-4">Are you sure you want to delete this ticket? This action cannot be undone.</p>
+    <div class="flex justify-end gap-3">
+      <button id="cancelDelete" class="px-4 py-2 rounded border">Cancel</button>
+      <button id="confirmDelete" class="px-4 py-2 rounded bg-red-600 text-white">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print area (hidden) -->
+<div id="printArea" class="hidden printable"></div>
+
+<script>
+/* ---------- App state + keys ---------- */
+const TICKET_KEY = 'MSTFTS_TICKETS';
+const LOGIN_KEY = 'MSTFTS_IS_LOGGED_IN'; // keep your auth logic
+
+/* ---------- DOM refs ---------- */
+const offenceForm = document.getElementById('offenceForm');
+const offenderName = document.getElementById('offenderName');
+const offenderAddress = document.getElementById('offenderAddress');
+const offenceType = document.getElementById('offenceType');
+const fineAmount = document.getElementById('fineAmount');
+const remarks = document.getElementById('remarks');
+const ticketListEl = document.getElementById('ticketList');
+const ticketCountBadge = document.getElementById('ticketCountBadge');
+const emptyMsg = document.getElementById('emptyMsg');
+const statToday = document.getElementById('statToday');
+const statOutstanding = document.getElementById('statOutstanding');
+const statPaid = document.getElementById('statPaid');
+const statPending = document.getElementById('statPending');
+const autoCourtDateEl = document.getElementById('autoCourtDate');
+const newTicketBtn = document.getElementById('newTicketBtn');
+const exportCsvBtn = document.getElementById('exportCsvBtn');
+const exportPdfBtn = document.getElementById('exportPdfBtn');
+const filterButtons = document.querySelectorAll('.filterBtn');
+const quickSearch = document.getElementById('quickSearch');
+const profileBtn = document.getElementById('profileBtn');
+const profileMenu = document.getElementById('profileMenu');
+const logoutBtn = document.getElementById('logoutBtn');
+const themeToggle = document.getElementById('themeToggle');
+const offenceChartCtx = document.getElementById('offenceChart').getContext('2d');
+const sortSelect = document.getElementById('sortSelect');
+
+/* ---------- small helpers ---------- */
+const now = () => new Date();
+const formatDate = ts => new Date(ts).toLocaleString();
+const addDays = (d, n=7) => new Date(d.getTime() + n*24*60*60*1000);
+
+/* ---------- severity mapping (for color/border) ---------- */
+function severityFor(type){
+  const low = ['Littering in Public Space','Improper Waste Segregation'];
+  const med = ['Unsanitary Food Vending','Noise Pollution','Obstructing Sanitation Access'];
+  const high = ['Illegal Dumping - Residential','Illegal Dumping - Construction','Open Defecation'];
+  if (high.includes(type)) return {color:'red-500', label:'High'};
+  if (med.includes(type)) return {color:'yellow-500', label:'Medium'};
+  if (low.includes(type)) return {color:'blue-500', label:'Low'};
+  return {color:'blue-500', label:'Low'};
+}
+
+/* ---------- auth check (simple) ---------- */
+if (localStorage.getItem(LOGIN_KEY) !== 'true') {
+  // redirect to login if you want - commented for easy dev
+  // window.location.href = './login.html';
+}
+
+/* ---------- generate ticket id ---------- */
+function generateTicketId(){
+  const year = new Date().getFullYear();
+  const rand = Math.random().toString(36).slice(2,8).toUpperCase();
+  return `MSTF-${year}-${rand}`;
+}
+
+/* ---------- create default sample tickets if none ---------- */
+function seedIfEmpty(){
+  const st = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+  if (st.length === 0) {
+    const sample = [
+      { ticketId: generateTicketId(), offenderName: 'John Doe', offenderAddress:'45 Main St', offenceType:'Illegal Dumping - Residential', fineAmount:200, status:'New', paid:false, dateIssued: Date.now()-86400000*2, remarks:'Near drain', courtDate: addDays(new Date(),7).toISOString(), timeline:[{ts:Date.now()-86400000*2, note:'Issued'}] },
+      { ticketId: generateTicketId(), offenderName: 'Mary Adu', offenderAddress:'Market', offenceType:'Littering in Public Space', fineAmount:100, status:'Pending Review', paid:false, dateIssued: Date.now()-86400000*4, remarks:'Market area', courtDate: addDays(new Date(),3).toISOString(), timeline:[{ts:Date.now()-86400000*4, note:'Issued'}] },
+      { ticketId: generateTicketId(), offenderName: 'Kwame N', offenderAddress:'Block B', offenceType:'Unsanitary Food Vending', fineAmount:150, status:'Paid', paid:true, dateIssued: Date.now()-86400000*10, remarks:'Stalls', courtDate: addDays(new Date(),-2).toISOString(), timeline:[{ts:Date.now()-86400000*10, note:'Issued'},{ts:Date.now()-86400000*5, note:'Paid'}] }
+    ];
+    localStorage.setItem(TICKET_KEY, JSON.stringify(sample));
+  }
+}
+seedIfEmpty();
+
+/* ---------- load tickets ---------- */
+function loadTickets(filter='all', search='', sort='newest'){
+  const tickets = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+
+  // sort
+  tickets.sort((a,b)=> {
+    if(sort === 'oldest') return a.dateIssued - b.dateIssued;
+    if(sort === 'paid') return (b.paid===true) - (a.paid===true);
+    return b.dateIssued - a.dateIssued;
+  });
+
+  // apply search / filter
+  let list = tickets.filter(t => {
+    const matchesFilter = (filter==='all') || (t.status === filter) || (filter==='Overdue' && (new Date(t.courtDate) < new Date() && !t.paid));
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q || t.ticketId.toLowerCase().includes(q) || t.offenderName.toLowerCase().includes(q) || t.offenderAddress.toLowerCase().includes(q);
+    return matchesFilter && matchesSearch;
+  });
+
+  // render
+  ticketListEl.innerHTML = '';
+  if (list.length === 0){
+    emptyMsg.style.display = 'block';
+    ticketListEl.innerHTML = '';
+    ticketCountBadge.textContent = '0';
+  } else {
+    emptyMsg.style.display = 'none';
+    ticketCountBadge.textContent = String(list.length);
+    list.forEach((t, idx) => ticketListEl.appendChild(ticketCard(t, idx)));
+  }
+
+  // update stats
+  updateStats(tickets);
+  updateChart(tickets);
+}
+
+/* ---------- create ticket card element ---------- */
+function ticketCard(t, index){
+  const wrapper = document.createElement('div');
+  const sev = severityFor(t.offenceType);
+  wrapper.className = `ticket-card bg-white p-4 rounded-lg border-l-4 shadow flex flex-col gap-3`;
+  wrapper.style.borderLeftColor = getComputedStyle(document.documentElement).getPropertyValue(`--tw-color-${sev.color}`) || '';
+  // fallback coloring
+  if(!wrapper.style.borderLeftColor) {
+    // use a mapped color:
+    wrapper.style.borderLeftColor = (sev.color==='red-500'? '#ef4444' : sev.color==='yellow-500'? '#f59e0b' : '#3b82f6');
+  }
+
+  // content
+  const top = document.createElement('div');
+  top.className = 'flex justify-between items-start';
+  top.innerHTML = `<div>
+      <h3 class="text-lg font-semibold">${t.ticketId}</h3>
+      <div class="text-xs text-slate-500">${formatDate(t.dateIssued)}</div>
+    </div>
+    <div class="text-right">
+      <div class="text-xs font-semibold px-2 py-1 rounded-full ${t.paid ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}">
+        ${t.paid ? 'Paid' : t.status}
+      </div>
+      <div class="text-xs mt-2 text-slate-500">${sev.label}</div>
+    </div>`;
+
+  const body = document.createElement('div');
+  body.className = 'text-sm text-slate-700';
+  body.innerHTML = `<div><strong>Offender:</strong> ${t.offenderName} <span class="text-slate-500">(${t.offenderAddress})</span></div>
+                    <div class="text-slate-600"><strong>Offence:</strong> ${t.offenceType}</div>
+                    <div class="flex items-center justify-between mt-3">
+                      <div class="text-xl font-extrabold text-red-600">GHS ${t.fineAmount.toFixed(2)}</div>
+                      <div class="text-xs text-slate-500">Court: ${new Date(t.courtDate).toLocaleDateString()}</div>
+                    </div>`;
+
+  const actions = document.createElement('div');
+  actions.className = 'flex gap-2';
+  const delBtn = document.createElement('button'); delBtn.className='px-3 py-1 rounded bg-red-600 text-white text-sm'; delBtn.textContent='Delete';
+  delBtn.addEventListener('click', ()=> askDelete(index));
+  const payBtn = document.createElement('button'); payBtn.className='px-3 py-1 rounded bg-green-600 text-white text-sm'; payBtn.textContent = t.paid ? 'Paid' : 'Mark Paid';
+  payBtn.disabled = t.paid;
+  payBtn.addEventListener('click', ()=> markPaid(index));
+  const printBtn = document.createElement('button'); printBtn.className='px-3 py-1 rounded border text-sm'; printBtn.textContent='Print';
+  printBtn.addEventListener('click', ()=> printTicket(index));
+
+  const timelineBtn = document.createElement('button'); timelineBtn.className='px-3 py-1 rounded border text-sm'; timelineBtn.textContent='Timeline';
+  timelineBtn.addEventListener('click', ()=> showTimeline(t));
+
+  actions.appendChild(delBtn); actions.appendChild(payBtn); actions.appendChild(printBtn); actions.appendChild(timelineBtn);
+
+  wrapper.appendChild(top);
+  wrapper.appendChild(body);
+  wrapper.appendChild(actions);
+
+  return wrapper;
+}
+
+/* ---------- CRUD actions ---------- */
+function saveTicket(ticket){
+  const arr = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+  arr.unshift(ticket);
+  localStorage.setItem(TICKET_KEY, JSON.stringify(arr));
+  loadTickets(currentFilter, currentSearch, currentSort);
+}
+
+/* delete with modal */
+let deleteIndex = null;
+const confirmModal = document.getElementById('confirmModal');
+document.getElementById('cancelDelete').addEventListener('click', ()=> confirmModal.classList.add('hidden'));
+document.getElementById('confirmDelete').addEventListener('click', ()=>{
+  const arr = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+  if (deleteIndex !== null && arr[deleteIndex]) {
+    arr.splice(deleteIndex,1);
+    localStorage.setItem(TICKET_KEY, JSON.stringify(arr));
+    deleteIndex = null;
+    confirmModal.classList.add('hidden');
+    loadTickets(currentFilter, currentSearch, currentSort);
+  }
+});
+function askDelete(idx){
+  deleteIndex = idx;
+  confirmModal.classList.remove('hidden');
+}
+
+/* mark paid */
+function markPaid(idx){
+  const arr = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+  if (!arr[idx]) return;
+  arr[idx].paid = true;
+  arr[idx].status = 'Paid';
+  arr[idx].timeline = arr[idx].timeline || [];
+  arr[idx].timeline.push({ts: Date.now(), note:'Paid'});
+  localStorage.setItem(TICKET_KEY, JSON.stringify(arr));
+  loadTickets(currentFilter, currentSearch, currentSort);
+}
+
+/* print single ticket */
+function printTicket(idx){
+  const arr = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+  const t = arr[idx];
+  if(!t) return;
+  const html = `
+    <div style="font-family:Inter, system-ui, -apple-system; padding:20px; width:800px;">
+      <h2 style="margin-bottom:8px;">Municipal Sanitation Task Force</h2>
+      <h3 style="margin-bottom:4px;">Ticket ID: ${t.ticketId}</h3>
+      <div style="margin-bottom:8px;">Issued: ${formatDate(t.dateIssued)}</div>
+      <div style="margin-bottom:6px;"><strong>Offender:</strong> ${t.offenderName}</div>
+      <div style="margin-bottom:6px;"><strong>Location:</strong> ${t.offenderAddress}</div>
+      <div style="margin-bottom:6px;"><strong>Offence:</strong> ${t.offenceType}</div>
+      <div style="margin-bottom:6px;"><strong>Fine:</strong> GHS ${t.fineAmount.toFixed(2)}</div>
+      <div style="margin-bottom:6px;"><strong>Court Date:</strong> ${new Date(t.courtDate).toLocaleString()}</div>
+      <hr style="margin-top:12px;">
+      <div style="margin-top:8px; font-size:12px; color:#555">Presentation: Please appear at the sanitation court on the above date to respond to this ticket.</div>
+    </div>`;
+  const printArea = document.getElementById('printArea');
+  printArea.innerHTML = html;
+  printArea.classList.remove('hidden');
+  window.print();
+  printArea.classList.add('hidden');
+}
+
+/* timeline view */
+function showTimeline(ticket){
+  const lines = (ticket.timeline||[]).map(x=>`${new Date(x.ts).toLocaleString()} — ${x.note}`).join('\n');
+  alert(`Timeline for ${ticket.ticketId}:\n\n${lines || 'No events yet.'}`);
+}
+
+/* export CSV */
+function exportCSV(){
+  const a = JSON.parse(localStorage.getItem(TICKET_KEY) || '[]');
+  if(a.length===0){ alert('No tickets to export'); return; }
+  const headers = ['ticketId','offenderName','offenderAddress','offenceType','fineAmount','status','paid','dateIssued','courtDate','remarks'];
+  const rows = [headers.join(',')];
+  a.forEach(r=>{
+    rows.push(headers.map(h=>`"${String(r[h]||'').replace(/"/g,'""')}"`).join(','));
+  });
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = 'mstfts_tickets.csv'; document.body.appendChild(link); link.click(); link.remove();
+}
+
+/* export PDF (simple print of list) */
+function exportPDF(){
+  window.print();
+}
+
+/* update stats */
+function updateStats(tickets){
+  const today = new Date().toDateString();
+  const issuedToday = tickets.filter(t => new Date(t.dateIssued).toDateString() === today).length;
+  const paidCount = tickets.filter(t => t.paid).length;
+  const outstanding = tickets.filter(t => !t.paid).reduce((s,t)=> s + (t.fineAmount||0), 0);
+  const pending = tickets.filter(t => !t.paid && t.status !== 'Paid').length;
+  statToday.textContent = issuedToday;
+  statPaid.textContent = paidCount;
+  statOutstanding.textContent = `GHS ${outstanding.toFixed(2)}`;
+  statPending.textContent = pending;
+}
+
+/* Chart */
+let chartInstance = null;
+function updateChart(tickets){
+  const tallies = {};
+  tickets.forEach(t => tallies[t.offenceType] = (tallies[t.offenceType]||0) + 1);
+  const labels = Object.keys(tallies).slice(0,6);
+  const data = labels.map(l=> tallies[l]);
+  if(chartInstance) { chartInstance.data.labels = labels; chartInstance.data.datasets[0].data = data; chartInstance.update(); return; }
+  chartInstance = new Chart(offenceChartCtx, {
+    type:'doughnut',
+    data:{
+      labels, datasets:[{data, backgroundColor:['#10b981','#ef4444','#f59e0b','#3b82f6','#7c3aed','#06b6d4']}]
+    },
+    options:{plugins:{legend:{position:'bottom'}}}
+  });
+}
+
+/* ---------- current UI state ---------- */
+let currentFilter = 'all';
+let currentSearch = '';
+let currentSort = 'newest';
+
+/* ---------- wire UI ---------- */
+offenceForm.addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const t = {
+    ticketId: generateTicketId(),
+    offenderName: offenderName.value.trim(),
+    offenderAddress: offenderAddress.value.trim(),
+    offenceType: offenceType.value,
+    fineAmount: parseFloat(fineAmount.value || 0),
+    remarks: remarks.value.trim(),
+    status: 'New',
+    paid: false,
+    dateIssued: Date.now(),
+    courtDate: addDays(new Date(),7).toISOString(),
+    timeline: [{ts: Date.now(), note: 'Issued'}]
+  };
+  saveTicket(t);
+  offenceForm.reset();
+  fineAmount.value = 200;
+  showToast(`Ticket ${t.ticketId} issued`);
+});
+
+document.getElementById('clearForm').addEventListener('click', ()=> offenceForm.reset());
+newTicketBtn.addEventListener('click', ()=> window.scrollTo({top:0, behavior:'smooth'}));
+exportCsvBtn.addEventListener('click', exportCSV);
+exportPdfBtn.addEventListener('click', exportPDF);
+document.getElementById('printAllBtn').addEventListener('click', ()=> window.print());
+
+filterButtons.forEach(btn => {
+  btn.addEventListener('click', (e)=>{
+    filterButtons.forEach(b=> b.classList.remove('ring','ring-2','ring-blue-300'));
+    e.target.classList.add('ring','ring-2','ring-blue-300');
+    currentFilter = e.target.dataset.filter || 'all';
+    loadTickets(currentFilter, currentSearch, currentSort);
+  });
+});
+
+quickSearch?.addEventListener('input', (e)=>{
+  currentSearch = e.target.value;
+  loadTickets(currentFilter, currentSearch, currentSort);
+});
+
+document.getElementById('globalSearch').addEventListener('keydown', e=>{
+  if(e.key === 'Enter'){ currentSearch = e.target.value; loadTickets(currentFilter, currentSearch, currentSort);}
+});
+document.getElementById('searchBtn').addEventListener('click', ()=>{ currentSearch = document.getElementById('globalSearch').value; loadTickets(currentFilter, currentSearch, currentSort);} );
+
+profileBtn.addEventListener('click', ()=> profileMenu.classList.toggle('hidden'));
+logoutBtn.addEventListener('click', ()=> { localStorage.removeItem(LOGIN_KEY); window.location.href = './login.html'; });
+
+themeToggle.addEventListener('click', ()=>{
+  document.documentElement.classList.toggle('dark');
+  // optional: persist theme
+});
+
+/* sort select */
+sortSelect.addEventListener('change', (e)=> { currentSort = e.target.value; loadTickets(currentFilter, currentSearch, currentSort); });
+
+/* quick toast */
+function showToast(msg){
+  const t = document.createElement('div'); t.className='fixed right-6 top-6 bg-green-600 text-white px-4 py-2 rounded shadow';
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(()=> t.remove(), 2500);
+}
+
+/* delete modal wiring done earlier */
+
+/* show auto court date */
+autoCourtDateEl.textContent = addDays(new Date(),7).toLocaleDateString();
+
+/* chart init & initial render */
+loadTickets(); // loads and updates chart through loadTickets->updateChart
+
+</script>
+</body>
+</html>

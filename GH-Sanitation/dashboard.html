@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Sanitation Dashboard</title>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- HEADER -->
+  <header class="bg-green-700 text-white h-16 flex items-center justify-between px-6">
+    <h1 class="text-xl font-bold">Municipal Task Force</h1>
+    <button onclick="logout()" class="px-3 py-1 border border-white">
+      Logout
+    </button>
+  </header>
+
+  <!-- MAIN -->
+  <div class="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+
+    <a href="record.html"
+       class="bg-white p-6 shadow rounded-xl hover:bg-green-50">
+      <h2 class="text-xl font-bold text-green-700">Record Offence</h2>
+      <p class="text-gray-600">Book a sanitation offence</p>
+    </a>
+
+    <a href="tickets.html"
+       class="bg-white p-6 shadow rounded-xl hover:bg-green-50">
+      <h2 class="text-xl font-bold text-green-700">All Tickets</h2>
+      <p class="text-gray-600">View issued tickets</p>
+    </a>
+
+    <a href="panel.html"
+       class="bg-white p-6 shadow rounded-xl hover:bg-green-50">
+      <h2 class="text-xl font-bold text-green-700">Panel Cases</h2>
+      <p class="text-gray-600">Cases for review</p>
+    </a>
+
+  </div>
+
+  <script>
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = "index.html";
+    }
+  </script>
+
+</body>
+</html>
